@@ -5,7 +5,7 @@
 <div id="app" hidden>
 <div class="card"><h2>1. 명단과 제출 기간</h2>
   <label for="names">학생 이름 (한 줄에 한 명)</label><textarea id="names" rows="8"></textarea>
-  <label for="teacher">교사 이름</label><input type="text" id="teacher">
+  <label for="teacher">교사 이름 (주인공일 때는 '선생님'으로 나와요)</label><input type="text" id="teacher">
   <label><input type="checkbox" id="open"> 학생 제출 받기</label><button id="save">저장</button></div>
 <div class="card"><h2>2. 링크</h2>
   <p><strong>학급 링크</strong>: 학생이 주인공을 직접 골라 여러 친구에게 씁니다.</p>
@@ -25,11 +25,11 @@
 </div></main><div id="print"></div>
 <script type="module">
 import { openStore } from './store.js';
-import { people, clean, len, renderPaper } from './paper.js';
+import { people, isTeacher, heroName, clean, len, renderPaper } from './paper.js?v=2';
 const $ = i => document.getElementById(i);
 const say = (t, err) => { $('status').textContent = t; $('status').className = err ? 'err' : ''; if (t) $('status').scrollIntoView({ block: 'nearest' }); };
 let L, store, cfg = null, msgs = [], seeds = {};
-const students = () => people(cfg).filter(p => p.role === 'student');
+const heroes = () => people(cfg).filter(p => p.role === 'student');
 const nameOf = id => people(cfg).find(p => p.id === id)?.name || '(명단에 없음)';
 const ERR = {
   'permission-denied': '권한이 없어요. 교사 계정인지, 보안 규칙의 이메일이 맞는지 확인하세요.',
@@ -53,27 +53,27 @@ async function load() {
   $('updated').textContent = $('updated2').textContent = t;
 }
 function draw() {
-  const P = people(cfg), S = students();
-  $('names').value = S.map(p => p.name).join('\n');
-  $('teacher').value = P.find(p => p.role === 'teacher')?.name || '';
+  const P = people(cfg), S = heroes();
+  $('names').value = P.filter(p => !isTeacher(p)).map(p => p.name).join('\n');
+  $('teacher').value = P.find(isTeacher)?.name || '';
   $('open').checked = !!cfg?.open;
   $('classLink').textContent = link();
   $('links').replaceChildren();
   for (const s of S) {
     const tr = add($('links'), 'tr');
-    add(tr, 'td', s.name); add(add(tr, 'td', null, 'link'), 'span', link(s.id));
-    add(add(tr, 'td'), 'button', '복사', 'sub').onclick = run(() => copy(link(s.id), `${s.name} 링크를 복사했어요.`));
+    add(tr, 'td', heroName(s)); add(add(tr, 'td', null, 'link'), 'span', link(s.id));
+    add(add(tr, 'td'), 'button', '복사', 'sub').onclick = run(() => copy(link(s.id), `${heroName(s)} 링크를 복사했어요.`));
   }
   $('linkTable').hidden = !S.length; $('noLinks').hidden = !!S.length; $('copyAll').disabled = !S.length;
   $('stat').replaceChildren();
   for (const s of S) {
     const W = P.filter(p => p.id !== s.id), done = new Set(msgs.filter(m => m.to === s.id).map(m => m.from)), tr = add($('stat'), 'tr');
-    add(tr, 'td', s.name);
+    add(tr, 'td', heroName(s));
     add(tr, 'td', `${W.filter(w => done.has(w.id)).length} / ${W.length}`);
     add(tr, 'td', W.filter(w => !done.has(w.id)).map(w => w.name).join(', ') || '모두 제출');
   }
   const keep = $('who').value;
-  $('who').replaceChildren(...S.map(p => new Option(p.name, p.id)));
+  $('who').replaceChildren(...S.map(p => new Option(heroName(p), p.id)));
   if (S.some(p => p.id === keep)) $('who').value = keep;
   detail();
 }
@@ -116,12 +116,12 @@ $('save').onclick = run(async () => {
   if (all.some(n => len(n) > 10)) return say('이름은 10자까지 쓸 수 있어요.', true);
   if (all.length - 1 > L.slots.length) return say(`칸이 ${L.slots.length}개라 교사를 포함해 ${L.slots.length + 1}명까지 가능해요.`, true);
   const old = people(cfg), map = {};
-  const put = (name, role, order) => {
-    const id = old.find(p => p.name === name && p.role === role)?.id || 'p' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
-    map[id] = { name, role, order };
+  const put = (name, teacher, order) => {
+    const id = old.find(p => p.name === name && isTeacher(p) === teacher)?.id || 'p' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
+    map[id] = { name, role: 'student', order, ...(teacher && { teacher, hero: '선생님' }) };
   };
-  names.forEach((n, i) => put(n, 'student', i));
-  if (t) put(t, 'teacher', names.length);
+  names.forEach((n, i) => put(n, false, i));
+  if (t) put(t, true, names.length);
   const lost = old.filter(p => !map[p.id] && msgs.some(m => m.to === p.id || m.from === p.id));
   if (lost.length && !confirm(`${lost.map(p => p.name).join(', ')}와 관련된 문구가 출력에서 빠집니다. 이름을 바꿔도 새 사람으로 처리돼요. 계속할까요?`)) return;
   const next = { open: $('open').checked, people: map };
@@ -132,8 +132,8 @@ const copy = async (t, msg) => {
   catch { say('복사가 막혔어요. 화면의 링크를 직접 드래그해 복사해 주세요.', true); }
 };
 $('copyClass').onclick = run(() => copy(link(), '학급 링크를 복사했어요.'));
-$('copyAll').onclick = run(() => students().length
-  ? copy(students().map(s => `${s.name}\t${link(s.id)}`).join('\n'), `주인공별 링크 ${students().length}개를 복사했어요. 엑셀에 붙여넣으면 이름과 링크가 나뉘어요.`)
+$('copyAll').onclick = run(() => heroes().length
+  ? copy(heroes().map(s => `${heroName(s)}\t${link(s.id)}`).join('\n'), `주인공별 링크 ${heroes().length}개를 복사했어요. 엑셀에 붙여넣으면 이름과 링크가 나뉘어요.`)
   : say('먼저 명단을 저장해 주세요.', true));
 const refresh = btn => run(async () => {
   btn.disabled = true; btn.textContent = '불러오는 중…';
@@ -144,14 +144,14 @@ $('reload2').onclick = refresh($('reload2'));
 $('who').onchange = detail;
 $('shuffle').onclick = run(async () => { const id = $('who').value; if (id) { const s = crypto.getRandomValues(new Uint32Array(1))[0]; await store.saveSeed(id, s); seeds[id] = s; detail(); } });
 $('p1').onclick = run(() => print($('who').value ? [$('who').value] : []));
-$('pa').onclick = run(() => print(students().map(s => s.id)));
+$('pa').onclick = run(() => print(heroes().map(s => s.id)));
 $('csv').onclick = () => {
   const q = v => { v = String(v); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return '"' + v.replaceAll('"', '""') + '"'; };
   const n = L.slots.length, blank = [...Array(n).keys()];
   const rows = [['주인공', ...blank.flatMap(i => [`문구${i + 1}`, `이름${i + 1}`])]];
-  for (const s of students()) {
+  for (const s of heroes()) {
     const M = msgs.filter(m => m.to === s.id && !m.hidden);
-    rows.push([s.name, ...blank.flatMap(i => M[i] ? [M[i].text, nameOf(M[i].from)] : ['', ''])]);
+    rows.push([heroName(s), ...blank.flatMap(i => M[i] ? [M[i].text, nameOf(M[i].from)] : ['', ''])]);
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' }));

@@ -5,6 +5,9 @@ const width = (t, mm) => { ctx.font = `700 100px ${FONT}`; return ctx.measureTex
 const el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
 
 export const people = cfg => Object.entries(cfg?.people || {}).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.order - b.order);
+// role 'student' = 문구를 받는 주인공(보안 규칙이 확인). 교사도 받으므로 teacher 표시로 구분하고, 주인공일 때는 hero 이름을 쓴다.
+export const isTeacher = p => p.role === 'teacher' || !!p.teacher;
+export const heroName = p => p.hero || p.name;
 export const clean = t => t.replace(/\s+/g, ' ').trim();
 export const len = t => [...t].length;
 
@@ -62,7 +65,7 @@ function attempt(msg, sig, s, words, minPt) {
 export const fit = (m, sig, s) => attempt(m, sig, s, true, 9) || attempt(m, sig, s, false, 6) || attempt(m, sig, s, true, 6);
 
 export function renderPaper(L, cfg, to, messages, seed) {
-  const P = people(cfg), name = P.find(p => p.id === to).name, writers = P.filter(p => p.id !== to), problems = [];
+  const P = people(cfg), name = heroName(P.find(p => p.id === to)), writers = P.filter(p => p.id !== to), problems = [];
   const svg = el('svg', { viewBox: `0 0 ${L.page.width} ${L.page.height}`, class: 'paper', role: 'img', 'aria-label': `${name} 롤링페이퍼` });
   const text = (t, x, y, size, fill) => {
     const e = el('text', { x, y, 'font-size': size, fill, 'text-anchor': 'middle', 'font-weight': 700, 'font-family': FONT });
