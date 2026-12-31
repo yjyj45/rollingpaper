@@ -10,7 +10,7 @@
   },
   "background": "background-draft.jpg",
   "cover": { "x": 100, "y": 47, "width": 72, "height": 24, "color": "#b0d587" },
-  "maxChars": 60,
+  "maxChars": 70,
   "textColor": "#ffffff",
   "signature": "-{name}-",
   "title": {

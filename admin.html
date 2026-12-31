@@ -164,7 +164,7 @@ $('wipe').onclick = run(async () => {
 });
 try {
   $('localNote').hidden = !['localhost', '127.0.0.1'].includes(location.hostname);
-  L = await (await fetch('layout.json')).json();
+  L = await (await fetch('layout.json?v=3')).json();
   store = await openStore(true);
   $('demo').hidden = !store.demo;
   $('login').onclick = run(() => store.login());

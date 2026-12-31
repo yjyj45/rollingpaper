@@ -18,7 +18,7 @@ import { openStore } from './store.js';
 import { people, heroName, clean, len } from './paper.js?v=2';
 const $ = i => document.getElementById(i);
 const say = (t, err) => { $('status').textContent = t; $('status').className = err ? 'err' : ''; };
-let store, P, max = 60, me = '', fixed = null, busy = false;
+let store, P, max = 70, me = '', fixed = null, busy = false;
 const fill = (sel, list, keep, label = p => p.name) => {
   sel.replaceChildren(new Option('선택하세요', ''), ...list.map(p => new Option(label(p), p.id)));
   if (list.some(p => p.id === keep)) sel.value = keep;
@@ -49,7 +49,7 @@ $('form').onsubmit = async e => {
 };
 $('again').onclick = () => { $('done').hidden = true; $('form').hidden = false; $('to').value = ''; $('from').value = me; sync(); };
 try {
-  const L = await (await fetch('layout.json')).json();
+  const L = await (await fetch('layout.json?v=3')).json();
   max = L.maxChars;
   store = await openStore();
   $('demo').hidden = !store.demo;
